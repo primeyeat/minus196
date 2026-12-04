@@ -26,7 +26,7 @@ public struct Launcher {
 
     /// Starts a process described by a plan. With `wait`, returns its exit code.
     @discardableResult
-    public func start(_ plan: LaunchPlan, bottle: Bottle, label: String, wait: Bool) throws -> RunResult {
+    public func start(_ plan: LaunchPlan, bottle: Bottle, label: String, wait: Bool, timeout: TimeInterval? = nil) throws -> RunResult {
         let log = try logFile(for: bottle, label: label)
         fm.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
@@ -42,6 +42,17 @@ public struct Launcher {
         p.standardError = handle
         try p.run()
         if wait {
+            if let timeout {
+                // A tool that does not come back in time is ended; the caller carries on.
+                let deadline = Date().addingTimeInterval(timeout)
+                while p.isRunning && Date() < deadline { Thread.sleep(forTimeInterval: 0.1) }
+                if p.isRunning {
+                    handle.write(Data("# not finished after \(Int(timeout)) s, ended\n".utf8))
+                    kill(p.processIdentifier, SIGKILL)
+                    p.waitUntilExit()
+                    return RunResult(exitCode: nil, log: log, plan: plan)
+                }
+            }
             p.waitUntilExit()
             return RunResult(exitCode: p.terminationStatus, log: log, plan: plan)
         }
@@ -50,12 +61,12 @@ public struct Launcher {
 
     /// Runs a Wine tool in the bottle and waits; throws on a non-zero exit.
     func tool(_ bottle: Bottle, engine: Engine, _ args: [String], label: String, executable: URL? = nil,
-              extraEnv: [String: String] = [:]) throws {
+              extraEnv: [String: String] = [:], timeout: TimeInterval? = nil) throws {
         var env = planner.environment(for: bottle, engine: engine, backend: .wined3d)
         env.merge(extraEnv) { _, new in new }
         let plan = LaunchPlan(executable: executable ?? engine.wine, arguments: args, environment: env,
                               workingDirectory: nil, backend: .wined3d, backendNote: "tool", ruleNote: nil)
-        let r = try start(plan, bottle: bottle, label: label, wait: true)
+        let r = try start(plan, bottle: bottle, label: label, wait: true, timeout: timeout)
         if let code = r.exitCode, code != 0 { throw Minus196Error.processFailed("\(label) (log: \(r.log.path))", code) }
     }
 
@@ -189,16 +200,33 @@ public struct Launcher {
     public func stop(bottleName: String, force: Bool = false) throws {
         let bottle = try store.load(bottleName)
         let engine = try engines.resolve(for: bottle.config)
-        if !force { try? tool(bottle, engine: engine, ["wineboot", "--end-session", "--shutdown"], label: "wineboot-shutdown") }
-        try? tool(bottle, engine: engine, ["-k"], label: "wineserver-kill", executable: engine.wineserver)
-        endLeftovers(of: bottle)
+        // Asking nicely lets programs save their state, but some (Steam among them) never answer,
+        // so the request gets a few seconds and no more.
+        if !force {
+            try? tool(bottle, engine: engine, ["wineboot", "--end-session", "--shutdown"], label: "wineboot-shutdown", timeout: 6)
+        }
+        // The server's own stop can hang in the same way, so it is limited too.
+        try? tool(bottle, engine: engine, ["-k"], label: "wineserver-kill", executable: engine.wineserver, timeout: 4)
+        for _ in 0..<10 where bottle.isRunning { Thread.sleep(forTimeInterval: 0.1) }
+        endEverything(of: bottle)
+    }
+
+    /// Ends every process that belongs to the bottle, its server included. The last step of a
+    /// stop: whatever is still there after the steps above is not going to leave by itself.
+    func endEverything(of bottle: Bottle) {
+        for round in 0..<3 {
+            let left = processList(of: bottle, includingServer: true).map(\.pid)
+            if left.isEmpty { return }
+            left.forEach { kill($0, round == 0 ? SIGTERM : SIGKILL) }
+            Thread.sleep(forTimeInterval: 0.7)
+        }
     }
 
     /// The Windows programs that belong to this bottle, found by the WINEPREFIX each was
     /// started with. Wine rewrites a process's name, which hides its environment from `ps`,
     /// so the startup data the system keeps for each process is searched directly. `title` is
     /// the Windows command line Wine shows as the process name.
-    public func processList(of bottle: Bottle) -> [(pid: pid_t, title: String)] {
+    public func processList(of bottle: Bottle, includingServer: Bool = false) -> [(pid: pid_t, title: String)] {
         let needle = Data("\0WINEPREFIX=\(bottle.prefix.path)\0".utf8)
         var pids = [pid_t](repeating: 0, count: 8192)
         let count = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
@@ -217,7 +245,7 @@ public struct Launcher {
             let argc = Int(data[0]) | Int(data[1]) << 8 | Int(data[2]) << 16 | Int(data[3]) << 24
             var at = 4
             while at < data.count, data[at] != 0 { at += 1 }
-            if String(decoding: data[4..<at], as: UTF8.self).hasSuffix("/wineserver") { continue }   // the server itself
+            if !includingServer, String(decoding: data[4..<at], as: UTF8.self).hasSuffix("/wineserver") { continue }   // the server itself
             while at < data.count, data[at] == 0 { at += 1 }
             var parts: [String] = []
             while parts.count < max(1, min(argc, 64)), at < data.count {
