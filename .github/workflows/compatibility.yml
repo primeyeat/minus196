@@ -1,0 +1,25 @@
+name: Compatibility reports
+on:
+  pull_request:
+    paths:
+      - 'compatibility/**'
+      - '.github/workflows/compatibility.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'compatibility/**'
+      - '.github/workflows/compatibility.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s compatibility
+      - run: python3 compatibility/check.py

@@ -40,14 +40,12 @@ Needs an Apple silicon Mac with macOS 14 or later, and Rosetta (macOS offers to 
 
 ## What has been tried
 
-On a MacBook Air (M5), macOS 27:
+[Browse the compatibility table](compatibility/reports.csv) · [Share your results](compatibility/README.md)
 
-| Program | Result |
-|---|---|
-| Steam | installs, signs in, shop and library draw |
-| The Binding of Isaac (OpenGL) | runs |
-| Hollow Knight (DirectX 11, DXMT) | runs at a steady 60 fps |
-| Control (DirectX 12, D3DMetal) | about 50 fps at Medium, no ray tracing; about 81 fps with DLSS switched on (bridged to Apple's MetalFX) |
+On a MacBook Air (M5) running macOS 27, Steam installed and signed in, The Binding of
+Isaac ran, Hollow Knight held 60 fps with DXMT, and Control ran with D3DMetal. The
+table includes the settings and frame rates. Results on other Macs are welcome,
+especially controller tests, sound checks and comparisons between graphics layers.
 
 The installers of Epic Games, GOG Galaxy, Battle.net, EA app and Ubisoft Connect open their
 setup window; whether each store then installs, signs in and runs games has not been tried.
