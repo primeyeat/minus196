@@ -1,0 +1,46 @@
+name: Windows app or game compatibility
+description: Share a result you reproduced on your own Mac.
+title: "[Compatibility] "
+body:
+  - type: markdown
+    attributes:
+      value: "Please omit logs, account names, serial numbers and personal file paths. Check the [existing table](https://github.com/primeyeat/minus196/blob/main/compatibility/reports.csv) first."
+  - type: input
+    id: program
+    attributes:
+      label: Program and version
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Mac model, chip and macOS version
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Version of -196 and engine version if known
+    validations:
+      required: true
+  - type: dropdown
+    id: graphics
+    attributes:
+      label: Graphics setting
+      options: [DXMT, D3DMetal, DXVK, Wine, Auto, Unknown]
+    validations:
+      required: true
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: Result
+      options: [Runs, Partial, Fails]
+    validations:
+      required: true
+  - type: textarea
+    id: observation
+    attributes:
+      label: What did you test and what happened?
+      description: Include repeatable steps, how long you tested, the first failure if any, and any setting that changed the outcome.
+    validations:
+      required: true

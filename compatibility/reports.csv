@@ -1,0 +1,5 @@
+program,version,mac,macOS,minus196,graphics,result,observation
+Control,Unknown,MacBook Air M5,27,Unknown,D3DMetal,Runs,"DirectX 12 at Medium without ray tracing. About 50 fps, or 81 fps with DLSS via MetalFX."
+Hollow Knight,Unknown,MacBook Air M5,27,Unknown,DXMT,Runs,DirectX 11 ran at a steady 60 fps.
+Steam,Unknown,MacBook Air M5,27,Unknown,Unknown,Runs,"Installation and sign-in worked. The store and library rendered."
+The Binding of Isaac,Unknown,MacBook Air M5,27,Unknown,Unknown,Runs,The OpenGL game ran. Session length was not recorded.

@@ -19,3 +19,6 @@ HANDOFF.md
 DESIGN.md
 
 .DS_Store
+
+# Local compatibility checks
+__pycache__/
